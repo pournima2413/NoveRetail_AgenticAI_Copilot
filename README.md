@@ -8,8 +8,8 @@
 
 ## Table of Contents
 
-1. [What Is This Project? (The 1-Minute Version)](#1-what-is-this-project-the-1-minute-version)
-2. [Key Words Explained Simply](#2-key-words-explained-simply)
+1. [What Is This Project? ](#1-what-is-this-project)
+2. [Key Words Explained](#2-key-words-explained-simply)
 3. [The Business Problem](#3-the-business-problem)
 4. [About the Project](#4-about-the-project)
 5. [How the System Is Built (Architecture)](#5-how-the-system-is-built-architecture)
@@ -26,8 +26,7 @@
 
 ---
 
-## 1. What Is This Project? (The 1-Minute Version)
-
+## 1. What Is This Project? 
 Imagine a new employee at a company. They need to connect to the VPN, reset a password, or install some software. Today they would:
 
 - search the company intranet and get 50 results, or
@@ -46,7 +45,7 @@ It also lets IT admins **upload new documents** (PDF, Word, text, Markdown) so t
 
 ---
 
-## 2. Key Words Explained Simply
+## 2. Key Words Explained 
 
 If you are new to AI, read this section first. Everything else builds on it.
 
