@@ -1,4 +1,4 @@
-# Enterprise IT Support Agentic RAG Copilot
+# NovaRetailAI - IT Support Agentic RAG Copilot
 
 > A smart IT helpdesk assistant for employees. It answers IT questions using the company's own documents first, checks its own work, searches the internet only when it has to, and shows you every step it took.
 
