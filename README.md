@@ -8,26 +8,25 @@
 
 ## Table of Contents
 
-1. [What Is This Project? (#1-what-is-this-project)
+1. [What Is This Project? (The 1-Minute Version)](#1-what-is-this-project-the-1-minute-version)
 2. [Key Words Explained Simply](#2-key-words-explained-simply)
 3. [The Business Problem](#3-the-business-problem)
-4. [Possible Solutions and Why We Picked Agentic RAG](#4-possible-solutions-and-why-we-picked-agentic-rag)
-5. [Why This Is a "Forward Deployed Engineer" (FDE) Project](#5-why-this-is-a-forward-deployed-engineer-fde-project)
-6. [How the System Is Built (Architecture)](#6-how-the-system-is-built-architecture)
-7. [How the Agent Thinks (The Workflow, Step by Step)](#7-how-the-agent-thinks-the-workflow-step-by-step)
-8. [Technology Choices: What We Used, What Else Exists, and Why](#8-technology-choices-what-we-used-what-else-exists-and-why)
-9. [Project Folder Structure](#9-project-folder-structure)
-10. [Setup Guide](#10-setup-guide)
-11. [Demo Questions and Why Each One Was Chosen](#11-demo-questions-and-why-each-one-was-chosen)
-12. [Adding New Company Documents](#12-adding-new-company-documents)
-13. [API Reference](#13-api-reference)
-14. [Security Notes](#14-security-notes)
-15. [Limitations and Ideas for Improvement](#15-limitations-and-ideas-for-improvement)
-16. [FAQ](#16-faq)
+4. [About the Project](#4-about-the-project)
+5. [How the System Is Built (Architecture)](#5-how-the-system-is-built-architecture)
+6. [How the Agent Thinks (The Workflow, Step by Step)](#6-how-the-agent-thinks-the-workflow-step-by-step)
+7. [Technology Choices: What We Used, What Else Exists, and Why](#7-technology-choices-what-we-used-what-else-exists-and-why)
+8. [Project Folder Structure](#8-project-folder-structure)
+9. [Setup Guide](#9-setup-guide)
+10. [Demo Questions and Why Each One Was Chosen](#10-demo-questions-and-why-each-one-was-chosen)
+11. [Adding New Company Documents](#11-adding-new-company-documents)
+12. [API Reference](#12-api-reference)
+13. [Security Notes](#13-security-notes)
+14. [Limitations and Ideas for Improvement](#14-limitations-and-ideas-for-improvement)
+15. [FAQ](#15-faq)
 
 ---
 
-## 1. What Is This Project?
+## 1. What Is This Project? (The 1-Minute Version)
 
 Imagine a new employee at a company. They need to connect to the VPN, reset a password, or install some software. Today they would:
 
@@ -123,100 +122,58 @@ Build a secure IT Support Copilot that:
 
 ---
 
-## 4. Possible Solutions and Why We Picked Agentic RAG
+## 4. About the Project
 
-Before building, a good engineer asks: *"What are all the ways I could solve this, and which is best here?"* Here are the main options.
+### 4.1 Key features
 
-### Option A: Better keyword search
+| Feature | What it means for users |
+|---|---|
+| **Private-first answers** | Questions are answered from NovaRetail's own IT documents whenever possible. |
+| **Evidence checking** | Before answering, the assistant checks whether what it found actually answers the question. |
+| **Web search when needed** | For current topics (like a live outage), it searches the internet and labels the answer as external. |
+| **Self-correcting search** | If a question is vague, the assistant rewrites it and tries again, up to a safe limit. |
+| **Honest "I don't know"** | If no good evidence is found, it says so instead of guessing. |
+| **Transparent decision path** | Every answer comes with a trace showing each step the assistant took. |
+| **Easy document updates** | IT admins upload PDF, Word, text or Markdown files from the chat page, and they're searchable right away. |
+| **Audit log** | Every question and decision path is saved for review. |
+| **Simple web interface** | Employees use a clean chat page in their browser, with nothing to install. |
 
-Improve the intranet search engine.
+### 4.2 How it helps
 
-- 👍 Cheap, simple, well understood.
-- 👎 Still returns a *list of links*, not an *answer*. Fails when the employee uses different words than the document ("can't get online from home" vs "VPN").
+- **For employees:** fast, clear answers at any hour instead of searching the intranet or waiting on a ticket.
+- **For the IT team:** fewer repeated tickets, more time for real problems, and a trace to see why any answer was given.
+- **For security:** policy questions (like "can IT ask for my MFA code?") are answered from official company rules, not guesses.
+- **For the business:** documentation the company already has gets used, and new policies go live with a simple upload.
 
-### Option B: A plain chatbot (just an LLM, no documents)
+### 4.3 How it was built
 
-Put ChatGPT-style AI in front of employees.
+The project was built in layers, each one adding a piece of the final product:
 
-- 👍 Easy to set up, great at conversation.
-- 👎 **Doesn't know NovaRetail's policies.** Will guess, and guessing about security policy is dangerous (e.g., it might say "sure, share your MFA code with IT").
+```
+1. Knowledge ingestion   → Load company documents, split them into chunks,
+                           create embeddings, and store them in Pinecone
+        ↓
+2. Agent workflow        → Build the LangGraph flow: route, retrieve, grade,
+                           web fallback, rewrite, retry, generate
+        ↓
+3. Backend API           → Wrap the agent in FastAPI endpoints for chat,
+                           health checks, and document upload
+        ↓
+4. Web interface         → HTML/CSS/JavaScript chat page with the decision
+                           trace and an admin upload panel
+        ↓
+5. Security & audit      → Admin key on uploads, SQLite log of every question
+                           and decision path
+        ↓
+6. Testing & packaging   → Unit tests for ingestion, Docker image for
+                           consistent deployment
+```
 
-### Option C: Fine-tune an LLM on company documents
-
-Re-train the AI model so it "memorizes" the handbook.
-
-- 👍 The model "knows" company style and terms.
-- 👎 Expensive and slow. **Every time a policy changes, you must re-train.** Still can hallucinate. Hard to show *which document* an answer came from.
-
-### Option D: Basic RAG (Retrieve → Generate)
-
-Find matching document chunks, then have the LLM answer from them.
-
-- 👍 Uses real company documents. Easy to update (just add documents). Can cite sources.
-- 👎 **Blindly trusts whatever it retrieves.** If the search returns the wrong chunks (e.g., for the Teams outage question), the LLM will still try to answer from irrelevant text. No fallback, no retry.
-
-### Option E: Agentic RAG ✅ (our choice)
-
-RAG plus decision-making: route, retrieve, **grade**, **fall back to the web**, **rewrite and retry**, then answer.
-
-- 👍 Everything basic RAG offers, **plus** it checks its own evidence, knows when to look elsewhere, and recovers from bad searches.
-- 👍 Every decision is logged, so it's explainable.
-- 👎 More moving parts, more LLM calls (a bit slower and more costly per question), more to test.
-
-### Side-by-side comparison
-
-| Need | Keyword search | Plain chatbot | Fine-tuning | Basic RAG | **Agentic RAG** |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Gives a direct answer | ❌ | ✅ | ✅ | ✅ | ✅ |
-| Uses company-specific info | ✅ | ❌ | ⚠️ | ✅ | ✅ |
-| Low hallucination risk | ✅ | ❌ | ⚠️ | ⚠️ | ✅ |
-| Easy to update with new docs | ✅ | ❌ | ❌ | ✅ | ✅ |
-| Can use current web info | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Checks its own evidence | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Recovers from a bad search | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Shows why it answered | ⚠️ | ❌ | ❌ | ⚠️ | ✅ |
-
-### Why Agentic RAG is the best fit *here*
-
-The NovaRetail problem has **two kinds of questions** (internal-policy and current-external) and **a high cost for wrong answers** (security policy). Only Agentic RAG handles both kinds *and* checks itself. The extra cost of a few more LLM calls is small compared to the cost of a wrong security answer or a support ticket.
-
-> 💡 **Honest note:** Agentic RAG isn't always best. If every question were answerable from a small, stable handbook, basic RAG would be simpler and cheaper. Pick the simplest thing that solves the real problem.
+The sections below explain each of these parts in detail.
 
 ---
 
-## 5. Why This Is a "Forward Deployed Engineer" (FDE) Project
-
-A **Forward Deployed Engineer** works directly with a customer to turn a technology into something the customer can actually use. The job isn't "make a cool AI notebook". The job is "solve the customer's problem, end to end, in production".
-
-This project goes through every layer an FDE is responsible for:
-
-```
-Customer Problem            → "Employees file too many repeated IT tickets"
-      ↓
-Discovery & Requirements    → Private-first, web fallback, show trace, admin uploads
-      ↓
-Solution Architecture       → UI → API → Agent → (Pinecone | Tavily) → LLM
-      ↓
-Data / Knowledge Integration→ Load, chunk, embed, and index company documents
-      ↓
-Agentic RAG Development     → LangGraph workflow with routing, grading, retry
-      ↓
-API Development             → FastAPI endpoints for chat, health, ingestion
-      ↓
-User Interface              → Simple web chat for employees
-      ↓
-Security + Audit + Testing  → Admin key, SQLite audit log, unit tests
-      ↓
-Deployment                  → Docker container
-      ↓
-Observe + Improve           → Use traces and audit logs to find weak spots
-```
-
-**Why does this matter?** A notebook proves an idea works. A product means employees can actually use it, admins can maintain it, security teams can approve it, and engineers can debug it. This repository shows both.
-
----
-
-## 6. How the System Is Built (Architecture)
+## 5. How the System Is Built (Architecture)
 
 ```
                    ┌─────────────────────┐
@@ -270,7 +227,7 @@ Observe + Improve           → Use traces and audit logs to find weak spots
 
 ---
 
-## 7. How the Agent Thinks (The Workflow, Step by Step)
+## 6. How the Agent Thinks (The Workflow, Step by Step)
 
 ```
 Question
@@ -357,7 +314,7 @@ The system's next step depends on **what it has learned so far** (its *state*). 
 
 ---
 
-## 8. Technology Choices: What We Used, What Else Exists, and Why
+## 7. Technology Choices: What We Used, What Else Exists, and Why
 
 ### Summary table
 
@@ -377,7 +334,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.1 Agent workflow: LangGraph
+### 7.1 Agent workflow: LangGraph
 
 **What it is:** A library for building AI workflows as a **graph**: boxes (steps) connected by arrows (decisions). It keeps a shared "state" (the question, retrieved docs, grades, retry count, trace) that every step can read and update.
 
@@ -393,7 +350,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.2 LLM provider: Groq
+### 7.2 LLM provider: Groq
 
 **What it is:** A cloud service that runs open-weight LLMs on custom hardware built for **very fast responses**. We use the `openai/gpt-oss-20b` model.
 
@@ -410,7 +367,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.3 Embeddings: HuggingFace `all-MiniLM-L6-v2`
+### 7.3 Embeddings: HuggingFace `all-MiniLM-L6-v2`
 
 **What it is:** A small, free model that turns any text into a list of **384 numbers** that represent its meaning. It runs **on your own machine**.
 
@@ -426,7 +383,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.4 Vector database: Pinecone
+### 7.4 Vector database: Pinecone
 
 **What it is:** A managed cloud service that stores embeddings and finds the closest matches in milliseconds.
 
@@ -441,7 +398,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.5 Web search: Tavily
+### 7.5 Web search: Tavily
 
 **What it is:** A search API designed **for AI agents**. Instead of returning just links, it returns clean, relevant text that an LLM can read directly.
 
@@ -456,7 +413,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.6 Backend API: FastAPI
+### 7.6 Backend API: FastAPI
 
 **What it is:** A modern Python web framework for building APIs.
 
@@ -470,7 +427,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.7 Frontend: plain HTML, CSS, JavaScript
+### 7.7 Frontend: plain HTML, CSS, JavaScript
 
 | Alternative | Good at | Why not chosen here |
 |---|---|---|
@@ -481,7 +438,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.8 Audit log: SQLite
+### 7.8 Audit log: SQLite
 
 **What it is:** A tiny database stored in a single file. No server needed.
 
@@ -495,7 +452,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-### 8.9 Packaging: Docker
+### 7.9 Packaging: Docker
 
 **What it is:** Packs the app and everything it needs into a container that runs the same way everywhere.
 
@@ -505,7 +462,7 @@ Below, each choice is explained with alternatives. "Best" here means **best for 
 
 ---
 
-## 9. Project Folder Structure
+## 8. Project Folder Structure
 
 ```
 FDE_Agentic_RAG_IT_Copilot/
@@ -557,7 +514,7 @@ FDE_Agentic_RAG_IT_Copilot/
 
 ---
 
-## 10. Setup Guide
+## 9. Setup Guide
 
 ### What you need before starting
 
@@ -626,7 +583,7 @@ APP_ENV=development
 | Variable | What it's for | Example | Required? |
 |---|---|---|---|
 | `GROQ_API_KEY` | Lets the app use Groq for routing, grading and answering | `gsk_...` | ✅ Yes |
-| `OPENAI_API_KEY` | OpenAI embeddings and/or fallback LLM | `sk-...` | ✅ Yes (per original config; see note in §8.3) |
+| `OPENAI_API_KEY` | OpenAI embeddings and/or fallback LLM | `sk-...` | ✅ Yes (see note in §7.3) |
 | `TAVILY_API_KEY` | Lets the app search the web | `tvly-...` | ✅ Yes |
 | `PINECONE_API_KEY` | Lets the app use the vector database | `pckey-...` | ✅ Yes |
 | `PINECONE_INDEX_NAME` | Name of the Pinecone index | `fde-it-support-rag` | Optional (has default) |
@@ -685,7 +642,7 @@ pytest
 
 ---
 
-## 11. Demo Questions and Why Each One Was Chosen
+## 10. Demo Questions and Why Each One Was Chosen
 
 Each demo question was picked on purpose to **test one specific path** through the agent. Together they prove that every branch of the workflow works. Think of them as test cases you can show to a customer.
 
@@ -797,7 +754,7 @@ Direct Answer
 
 ---
 
-## 12. Adding New Company Documents
+## 11. Adding New Company Documents
 
 The sidebar has an **"Add Company Document"** section.
 
@@ -828,7 +785,7 @@ Immediately Available for Retrieval
 
 ---
 
-## 13. API Reference
+## 12. API Reference
 
 ### `GET /api/health`
 
@@ -879,7 +836,7 @@ The document is chunked, embedded and added to Pinecone.
 
 ---
 
-## 14. Security Notes
+## 13. Security Notes
 
 - 🔒 **Never commit `.env` to Git.** Add it to `.gitignore`.
 - 🔑 **Change `ADMIN_API_KEY`** to a long random value before any real use.
@@ -893,7 +850,7 @@ The document is chunked, embedded and added to Pinecone.
 
 ---
 
-## 15. Limitations and Ideas for Improvement
+## 14. Limitations and Ideas for Improvement
 
 **Current limitations**
 
@@ -918,7 +875,7 @@ The document is chunked, embedded and added to Pinecone.
 
 ---
 
-## 16. FAQ
+## 15. FAQ
 
 **Q: Why not just use ChatGPT?**
 ChatGPT doesn't know NovaRetail's internal policies and may invent an answer. This system answers from the company's actual documents and shows its sources.
@@ -939,7 +896,7 @@ Trust and debugging. Employees can see where the answer came from, and IT staff 
 Yes. The workflow (LangGraph) is separate from the specific providers, so swapping is mostly a configuration and small code change. Remember: if you change the embedding model, re-ingest all documents and check the index dimension.
 
 **Q: Is this production-ready?**
-It's a realistic pilot. It has the right shape (API, UI, auth on uploads, audit, Docker), but a real rollout would add SSO, role-based access, monitoring, and an evaluation process (see §15).
+It's a realistic pilot. It has the right shape (API, UI, auth on uploads, audit, Docker), but a real rollout would add SSO, role-based access, monitoring, and an evaluation process (see §14).
 
 ---
 
